@@ -9,7 +9,7 @@ class ApiService {
   // Alamat backend (Dev Tunnel VS Code, port 5000 harus berstatus Public).
   // Kalau nanti backend sudah di-deploy permanen, ganti alamat ini.
   static String get baseUrl {
-    return 'http://localhost:5000/api';
+    return 'https://j0hfghtd-5000.asse.devtunnels.ms//api';
   }
 
   // Header supaya request tidak dicegat halaman peringatan Microsoft
