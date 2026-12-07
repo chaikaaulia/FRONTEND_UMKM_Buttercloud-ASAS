@@ -490,10 +490,11 @@ class _OrderListViewState extends State<OrderListView> {
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Pesanan Saya',
-                    style: TextStyle(
+                    // admin melihat semua pesanan, customer hanya miliknya
+                    widget.admin ? 'Kelola Pesanan' : 'Pesanan Saya',
+                    style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                       color: espresso,
@@ -939,7 +940,7 @@ class OrdersPage extends StatelessWidget {
       return const _HalamanPesananCustomer();
     }
 
-    // admin: dipakai sebagai tab, judul "Pesanan Saya" ada di dalam daftar
+    // admin: dipakai sebagai tab, judul "Kelola Pesanan" ada di dalam daftar
     return Scaffold(
       backgroundColor: linen,
       body: SafeArea(child: OrderListView(key: UniqueKey(), admin: true)),

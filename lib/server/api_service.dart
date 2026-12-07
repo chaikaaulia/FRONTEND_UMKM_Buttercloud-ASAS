@@ -9,7 +9,7 @@ class ApiService {
   // Alamat backend (Dev Tunnel VS Code, port 5000 harus berstatus Public).
   // Kalau nanti backend sudah di-deploy permanen, ganti alamat ini.
   static String get baseUrl {
-    return 'https://j0hfghtd-5000.asse.devtunnels.ms/api';
+    return 'http://localhost:5000/api';
   }
 
   // Header supaya request tidak dicegat halaman peringatan Microsoft
@@ -109,6 +109,44 @@ class ApiService {
   }
 
   // login
+
+  // ==========================================
+  // CEK SESSION LOGIN
+  // ==========================================
+  static Future<Map<String, dynamic>?> getCurrentUser() async {
+    final token = await _token();
+
+    if (token == null || token.isEmpty) {
+      return null;
+    }
+
+    final response = await http.get(
+      Uri.parse('$baseUrl/auth/me'),
+      headers: {'Authorization': 'Bearer $token', ..._tunnel},
+    );
+
+    if (response.statusCode == 401 ||
+        response.statusCode == 403 ||
+        response.statusCode == 404) {
+      final prefs = await SharedPreferences.getInstance();
+
+      await prefs.remove('token');
+      await prefs.remove('name');
+      await prefs.remove('email');
+      await prefs.remove('role');
+
+      return null;
+    }
+
+    final hasil = _decode(response.body, response.statusCode);
+
+    if (hasil['success'] == true) {
+      return hasil['data']['user'];
+    }
+
+    return null;
+  }
+
   static Future<Map<String, dynamic>> login(
     String email,
     String password,

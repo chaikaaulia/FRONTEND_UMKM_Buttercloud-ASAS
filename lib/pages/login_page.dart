@@ -34,21 +34,41 @@ class _LoginPageState extends State<LoginPage> {
 
       if (hasil['success'] == true) {
         final user = hasil['data']['user'];
+
+        final role = user['role'].toString().toLowerCase();
+
+        // Memeriksa role akun
+        if (role != 'admin' && role != 'customer') {
+          tampilPesan(context, 'Role akun tidak dikenali', berhasil: false);
+          return;
+        }
+
+        // Menyimpan data login
         final prefs = await SharedPreferences.getInstance();
 
-        await prefs.setString('token', hasil['data']['token']);
-        await prefs.setString('name', user['name']);
-        await prefs.setString('email', user['email']);
-        await prefs.setString('role', user['role']);
+        await prefs.setString('token', hasil['data']['token'].toString());
+
+        await prefs.setString('name', user['name'].toString());
+
+        await prefs.setString('email', user['email'].toString());
+
+        await prefs.setString('role', role);
 
         if (!mounted) return;
 
-        Navigator.pushReplacement(
+        // Mengarahkan sesuai role akun
+        Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                user['role'] == 'admin' ? const AdminPage() : const HomePage(),
+            builder: (_) {
+              if (role == 'admin') {
+                return const AdminPage();
+              }
+
+              return const HomePage();
+            },
           ),
+          (route) => false,
         );
       } else {
         tampilPesan(
@@ -60,12 +80,19 @@ class _LoginPageState extends State<LoginPage> {
     } catch (e) {
       if (!mounted) return;
 
-      tampilPesan(context, 'Gagal terhubung ke server', berhasil: false);
+      tampilPesan(context, 'Terjadi kesalahan: $e', berhasil: false);
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
+  }
 
-    if (mounted) {
-      setState(() => loading = false);
-    }
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
   }
 
   @override
@@ -87,7 +114,7 @@ class _LoginPageState extends State<LoginPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // gambar
+                        // Gambar
                         ClipRRect(
                           borderRadius: BorderRadius.circular(22),
                           child: Image.asset(
@@ -98,7 +125,7 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 14),
 
-                        // judul
+                        // Judul
                         const Text(
                           'Selamat Datang',
                           textAlign: TextAlign.center,
@@ -111,7 +138,7 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 4),
 
-                        // subtitle
+                        // Subtitle
                         const Text(
                           'Masuk untuk memesan donat favoritmu',
                           textAlign: TextAlign.center,
@@ -120,7 +147,7 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 20),
 
-                        // form
+                        // Form Login
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
@@ -143,7 +170,6 @@ class _LoginPageState extends State<LoginPage> {
                                       : null,
                                 ),
 
-                                // JARAK EMAIL KE PASSWORD DIBESARKAN
                                 const SizedBox(height: 20),
 
                                 KolomInput(
@@ -170,7 +196,7 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 6),
 
-                        // daftar
+                        // Daftar akun
                         TextButton(
                           onPressed: () {
                             Navigator.push(

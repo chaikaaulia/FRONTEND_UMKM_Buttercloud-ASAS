@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+
 import 'pages/login_page.dart';
+import 'pages/home_page.dart';
+import 'pages/admin_page.dart';
+import 'server/api_service.dart';
 
 const Color linen = Color(0xFFF5F1EA);
 const Color khaki = Color(0xFFD7C9B8);
@@ -21,6 +25,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'DonatKu',
+
       theme: ThemeData(
         scaffoldBackgroundColor: linen,
         colorScheme: ColorScheme.fromSeed(seedColor: cocoa),
@@ -43,21 +48,73 @@ class MyApp extends StatelessWidget {
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
+
           border: const OutlineInputBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),
             borderSide: BorderSide(color: khaki),
           ),
+
           enabledBorder: const OutlineInputBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),
             borderSide: BorderSide(color: khaki),
           ),
+
           focusedBorder: const OutlineInputBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),
             borderSide: BorderSide(color: cocoa, width: 1.5),
           ),
         ),
       ),
-      home: const LoginPage(),
+
+      home: const AuthGate(),
+    );
+  }
+}
+
+// ==========================================
+// PEMERIKSA SESI LOGIN
+// ==========================================
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  Future<Map<String, dynamic>?> periksaLogin() async {
+    try {
+      return await ApiService.getCurrentUser();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: periksaLogin(),
+
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator(color: cocoa)),
+          );
+        }
+
+        final user = snapshot.data;
+
+        if (user == null) {
+          return const LoginPage();
+        }
+
+        final role = user['role'].toString().toLowerCase();
+
+        if (role == 'admin') {
+          return const AdminPage();
+        }
+
+        if (role == 'customer') {
+          return const HomePage();
+        }
+
+        return const LoginPage();
+      },
     );
   }
 }

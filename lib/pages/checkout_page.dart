@@ -125,8 +125,29 @@ class _CheckoutPageState extends State<CheckoutPage> {
         final id = hasil['data']['id'];
         final totalPesanan = hasil['data']['total_price'];
 
-        // [PERBAIKAN PEMBAYARAN] simpan metode yang dipilih customer
-        await ApiService.simpanMetodePembayaran(id, metodePembayaran);
+        // [PERBAIKAN KONSISTEN] pakai metode yang benar-benar tersimpan
+        // di server (kalau server tidak mengirim, pakai pilihan customer)
+        final metodeServer = keTeks(hasil['data']['payment_method']).isNotEmpty
+            ? keTeks(hasil['data']['payment_method'])
+            : metodePembayaran;
+
+        // [PERBAIKAN KONSISTEN] simpan rincian & total checkout SEBELUM
+        // keranjang dikosongkan, supaya halaman berhasil bisa
+        // menampilkan item yang sama dan membandingkan totalnya
+        final totalCheckout = total;
+        final rincian = daftar.map((item) {
+          final produk = item['produk'] as Map;
+          final jumlah = keInt(item['jumlah']);
+
+          return <String, dynamic>{
+            'nama': keTeks(produk['name']),
+            'jumlah': jumlah,
+            'harga': keInt(produk['price']),
+          };
+        }).toList();
+
+        // simpan metode yang dipilih customer
+        await ApiService.simpanMetodePembayaran(id, metodeServer);
 
         // pesanan dari keranjang -> hapus hanya barang yang dipesan
         if (widget.dariKeranjang) {
@@ -149,8 +170,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
             builder: (_) => OrderSuccessPage(
               idPesanan: id,
               total: totalPesanan,
-              metode: metodePembayaran,
+              metode: metodeServer,
               jumlahItem: jumlahBarang,
+              totalCheckout: totalCheckout,
+              rincian: rincian,
             ),
           ),
           result: true,
@@ -490,13 +513,24 @@ class OrderSuccessPage extends StatelessWidget {
   final String metode;
   final int jumlahItem;
 
+  // total yang tampil di halaman checkout (untuk dibandingkan dengan server)
+  final int totalCheckout;
+
+  // [{nama, jumlah, harga}, ...] item yang dipesan
+  final List<Map<String, dynamic>> rincian;
+
   const OrderSuccessPage({
     super.key,
     required this.idPesanan,
     required this.total,
     this.metode = 'COD',
     this.jumlahItem = 0,
+    this.totalCheckout = 0,
+    this.rincian = const [],
   });
+
+  // true kalau total dari server beda dengan total di checkout
+  bool get totalBeda => totalCheckout > 0 && keInt(total) != totalCheckout;
 
   String get waktuSekarang {
     const bulan = [
@@ -642,6 +676,20 @@ class OrderSuccessPage extends StatelessWidget {
 
                         const SizedBox(height: 8),
 
+                        // rincian item supaya total mudah dicek
+                        ...rincian.map((r) {
+                          final jumlah = keInt(r['jumlah']);
+                          final harga = keInt(r['harga']);
+
+                          return baris(
+                            '${r['nama']} × $jumlah',
+                            rupiah(harga * jumlah),
+                          );
+                        }),
+
+                        if (rincian.isNotEmpty)
+                          const Divider(color: khaki, height: 16),
+
                         baris('Tanggal pesanan', waktuSekarang),
 
                         if (jumlahItem > 0)
@@ -676,6 +724,29 @@ class OrderSuccessPage extends StatelessWidget {
                             ),
                           ],
                         ),
+
+                        // peringatan kalau total server beda dengan checkout
+                        if (totalBeda) ...[
+                          const SizedBox(height: 10),
+
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color: Colors.red.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'Total di checkout ${rupiah(totalCheckout)}, '
+                              'total dari server ${rupiah(total)}. '
+                              'Harga produk mungkin berubah, cek Pesanan Saya.',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.red,
+                              ),
+                            ),
+                          ),
+                        ],
 
                         const SizedBox(height: 14),
 
