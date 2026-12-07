@@ -1,24 +1,22 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // Alamat backend.
-  // - Chrome / Windows / iOS simulator : localhost
-  // - Android emulator                 : 10.0.2.2 (otomatis)
-  // - HP asli                          : ganti jadi IP laptopmu, misal
-  //                                      'http://192.168.1.10:5000/api'
+  // Alamat backend (Dev Tunnel VS Code, port 5000 harus berstatus Public).
+  // Kalau nanti backend sudah di-deploy permanen, ganti alamat ini.
   static String get baseUrl {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:5000/api';
-    }
-
-    return 'http://localhost:5000/api';
+    return 'https://j0hfghtd-5000.asse.devtunnels.ms/api';
   }
+
+  // Header supaya request tidak dicegat halaman peringatan Microsoft
+  // Dev Tunnels. Aman dibiarkan walau nanti sudah tidak pakai tunnel.
+  static const Map<String, String> _tunnel = {
+    'X-Tunnel-Skip-AntiPhishing-Page': 'true',
+  };
 
   // Alamat server tanpa "/api" (dipakai untuk gambar)
   static String get serverUrl {
@@ -26,10 +24,10 @@ class ApiService {
   }
 
   // Memperbaiki alamat gambar dari API supaya bisa tampil:
-  // - "/uploads/a.jpg"                  -> "http://localhost:5000/uploads/a.jpg"
-  // - "uploads/a.jpg"                   -> "http://localhost:5000/uploads/a.jpg"
-  // - "a.jpg" (nama file saja)          -> "http://localhost:5000/uploads/a.jpg"
-  // - "http://localhost:5000/..."       -> host disesuaikan dgn platform
+  // - "/uploads/a.jpg"                  -> "<server>/uploads/a.jpg"
+  // - "uploads/a.jpg"                   -> "<server>/uploads/a.jpg"
+  // - "a.jpg" (nama file saja)          -> "<server>/uploads/a.jpg"
+  // - "http://localhost:5000/..."       -> host disesuaikan dgn server
   // - "uploads\\a.jpg" (backslash)      -> diganti ke "/"
   static String fixImageUrl(dynamic raw) {
     var url = (raw ?? '').toString().trim();
@@ -56,7 +54,7 @@ class ApiService {
       return url;
     }
 
-    if (url.startsWith('//')) return 'http:$url';
+    if (url.startsWith('//')) return 'https:$url';
 
     // buang awalan "public/" kalau ada
     url = url.replaceFirst(RegExp(r'^/?public/'), '');
@@ -117,7 +115,7 @@ class ApiService {
   ) async {
     final response = await http.post(
       Uri.parse('$baseUrl/auth/login'),
-      headers: {'Content-Type': 'application/json'},
+      headers: {'Content-Type': 'application/json', ..._tunnel},
       body: jsonEncode({'email': email, 'password': password}),
     );
 
@@ -132,7 +130,7 @@ class ApiService {
   ) async {
     final response = await http.post(
       Uri.parse('$baseUrl/auth/register'),
-      headers: {'Content-Type': 'application/json'},
+      headers: {'Content-Type': 'application/json', ..._tunnel},
       body: jsonEncode({'name': name, 'email': email, 'password': password}),
     );
 
@@ -141,14 +139,20 @@ class ApiService {
 
   // mengambil produk
   static Future<List<dynamic>> getProducts() async {
-    final response = await http.get(Uri.parse('$baseUrl/products'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/products'),
+      headers: _tunnel,
+    );
 
     return _ambilData(response.body);
   }
 
   // mengambil kategori
   static Future<List<dynamic>> getCategories() async {
-    final response = await http.get(Uri.parse('$baseUrl/categories'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/categories'),
+      headers: _tunnel,
+    );
 
     return _ambilData(response.body);
   }
@@ -175,6 +179,7 @@ class ApiService {
     );
 
     request.headers['Authorization'] = 'Bearer $token';
+    request.headers.addAll(_tunnel);
 
     request.fields['id_category'] = categoryId.toString();
     request.fields['name'] = name;
@@ -224,7 +229,7 @@ class ApiService {
 
     final response = await http.delete(
       Uri.parse('$baseUrl/products/$id'),
-      headers: {'Authorization': 'Bearer $token'},
+      headers: {'Authorization': 'Bearer $token', ..._tunnel},
     );
 
     return _decode(response.body, response.statusCode);
@@ -250,6 +255,7 @@ class ApiService {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
+        ..._tunnel,
       },
       body: jsonEncode({
         'items': items,
@@ -277,7 +283,7 @@ class ApiService {
 
     final response = await http.get(
       Uri.parse('$baseUrl/orders'),
-      headers: {'Authorization': 'Bearer $token'},
+      headers: {'Authorization': 'Bearer $token', ..._tunnel},
     );
 
     final data = _ambilData(response.body);
@@ -401,6 +407,7 @@ class ApiService {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
+        ..._tunnel,
       },
       body: jsonEncode({'status': status}),
     );
